@@ -1,675 +1,963 @@
-
-(() => {
-  'use strict';
-
- 
-  const ARTIST = 'Taylor Swift';
-
-  const SONGS = [
-    { id: 'anti-hero',         title: 'Anti-Hero',         album: 'Midnights', year: 2022, duration: 309, file: 'songs/anti-hero_mp3.mp3',         c1: '#1b2748', c2: '#8aa0d6', ink: '#ffffff' },
-    { id: 'blank-space',       title: 'Blank Space',       album: '1989',      year: 2014, duration: 272, file: 'songs/blank-space_mp3.mp3',       c1: '#7fb0d4', c2: '#f3e8da', ink: '#16324a' },
-    { id: 'cardigan',          title: 'cardigan',          album: 'folklore',  year: 2020, duration: 241, file: 'songs/cardigan_mp3.mp3',          c1: '#3f3f3f', c2: '#c9c1b4', ink: '#ffffff' },
-    { id: 'cruel-summer',      title: 'Cruel Summer',      album: 'Lover',     year: 2019, duration: 179, file: 'songs/cruel-summer_mp3.mp3',      c1: '#ff8fc7', c2: '#8fd5ff', ink: '#3a1034' },
-    { id: 'karma',             title: 'Karma',             album: 'Midnights', year: 2022, duration: 209, file: 'songs/karma_mp3.mp3',             c1: '#3a2870', c2: '#e58ad0', ink: '#ffffff' },
-    { id: 'lavender-haze',     title: 'Lavender Haze',     album: 'Midnights', year: 2022, duration: 210, file: 'songs/lavender-haze_mp3.mp3',     c1: '#6f52c2', c2: '#dccbff', ink: '#1e1240' },
-    { id: 'love-story',        title: 'Love Story',        album: 'Fearless',  year: 2008, duration: 237, file: 'songs/love-story_mp3.mp3',        c1: '#c1902a', c2: '#f6df9e', ink: '#3b2606' },
-    { id: 'shake-it-off',      title: 'Shake It Off',      album: '1989',      year: 2014, duration: 242, file: 'songs/shake-it-off_mp3.mp3',      c1: '#5f98bf', c2: '#f7f1e8', ink: '#16324a' },
-    { id: 'willow',            title: 'willow',            album: 'evermore',  year: 2020, duration: 253, file: 'songs/willow_mp3.mp3',            c1: '#5e3f22', c2: '#dba75b', ink: '#ffffff' },
-    { id: 'you-belong-with-me', title: 'You Belong With Me', album: 'Fearless', year: 2008, duration: 229, file: 'songs/you-belong-with-me_mp3.mp3', c1: '#e6bc5c', c2: '#7a4e2a', ink: '#2e1a08' }
-  ];
-
-  const TOP_HITS = ['anti-hero', 'cruel-summer', 'shake-it-off', 'blank-space', 'love-story'];
-  const ALBUMS = [...new Set(SONGS.map(s => s.album))];
-  const byId = Object.fromEntries(SONGS.map(s => [s.id, s]));
-
-  /* ---------- 2. HELPERS ---------- */
-  const $  = (sel, root = document) => root.querySelector(sel);
-  const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
-
-  const store = {
-    get(key, fallback) {
-      try {
-        const raw = localStorage.getItem('swiftify.' + key);
-        return raw === null ? fallback : JSON.parse(raw);
-      } catch { return fallback; }
-    },
-    set(key, value) {
-      try { localStorage.setItem('swiftify.' + key, JSON.stringify(value)); } catch { /* storage unavailable */ }
-    }
-  };
-
-  // IndexedDB keeps the MP3 files you pick, so they survive a page reload
-  const songDB = {
-    open() {
-      return new Promise((resolve, reject) => {
-        const req = indexedDB.open('swiftify', 1);
-        req.onupgradeneeded = () => req.result.createObjectStore('songs');
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-      });
-    },
-    async put(id, file) {
-      const db = await this.open();
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction('songs', 'readwrite');
-        tx.objectStore('songs').put(file, id);
-        tx.oncomplete = resolve;
-        tx.onerror = () => reject(tx.error);
-      });
-    },
-    async all() {
-      const db = await this.open();
-      return new Promise((resolve, reject) => {
-        const out = {};
-        const req = db.transaction('songs').objectStore('songs').openCursor();
-        req.onsuccess = () => {
-          const cur = req.result;
-          if (cur) { out[cur.key] = cur.value; cur.continue(); } else resolve(out);
-        };
-        req.onerror = () => reject(req.error);
-      });
-    }
-  };
-
-  const esc = str => String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-
-  const fmt = t => {
-    if (!isFinite(t) || t < 0) t = 0;
-    const m = Math.floor(t / 60);
-    const s = Math.floor(t % 60);
-    return `${m}:${String(s).padStart(2, '0')}`;
-  };
-
-  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-  const icon = (name, fill = false) => `<svg class="icon${fill ? ' icon--fill' : ''}"><use href="#i-${name}"/></svg>`;
-
-  function shuffleArray(arr) {
-    for (let i = arr.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [arr[i], arr[j]] = [arr[j], arr[i]];
-    }
-    return arr;
+const SONGS = [
+  {
+    id: 1,
+    slug: "lavender haze",
+    title: "Lavender Haze",
+    artist: "Taylor Swift",
+    era: "Midnights",
+    duration: "3:22",
+    audioSrc: "lavender-haze.mp3",
+    cover: "https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=600&q=80",
+    accent: "#c084fc",
+    gradient: "linear-gradient(135deg, #3b1d5e 0%, #1e1633 55%, #121212 100%)",
+    lyrics: [
+      { time: 0, text: "Meet me at midnight..." },
+      { time: 28, text: "Staring at the ceiling with you" },
+      { time: 33, text: "Oh, you don't ever say too much" },
+      { time: 41, text: "And you don't really read into" },
+      { time: 47, text: "My melancholia" },
+      { time: 55, text: "I've been under scrutiny (Yeah, oh, yeah)" },
+      { time: 59, text: "You handle it beautifully (Yeah, oh, yeah)" },
+      { time: 62, text: "All this shit is new to me (Yeah, oh, yeah)" },
+      { time: 68, text: "I feel the lavender haze creeping up on me" },
+      { time: 74, text: "Surreal, I'm damned if I do give a damn what people say" },
+      { time: 81, text: "No deal, the 1950s shit they want from me" },
+      { time: 88, text: "I just wanna stay in that lavender haze" },
+      { time: 102, text: "All they keep asking me is if I'm gonna be your bride" },
+      { time: 109, text: "The only kinda girl they see is a one-night or a wife" },
+      { time: 117, text: "I find it dizzying, they're bringing up my history" },
+      { time: 121, text: "But you weren't even listening" },
+      { time: 125, text: "I feel the lavender haze creeping up on me" },
+      { time: 131, text: "Surreal, I'm damned if I do give a damn what people say" },
+      { time: 138, text: "No deal, the 1950s shit they want from me" },
+      { time: 145, text: "I just wanna stay in that lavender haze" },
+      { time: 158, text: "Talk your talk and go viral" },
+      { time: 162, text: "I just need this love spiral" },
+      { time: 165, text: "Get it off your chest, get it off my desk" },
+      { time: 173, text: "I feel the lavender haze creeping up on me" },
+      { time: 186, text: "I just wanna stay in that lavender haze" }
+    ]
+  },
+  {
+    id: 2,
+    slug: "love story",
+    title: "Love Story (Taylor's Version)",
+    artist: "Taylor Swift",
+    era: "Fearless",
+    duration: "3:55",
+    audioSrc: "love-story.mp3",
+    cover: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=600&q=80",
+    accent: "#fbbf24",
+    gradient: "linear-gradient(135deg, #5c4012 0%, #2b2110 55%, #121212 100%)",
+    lyrics: [
+      { time: 0, text: "♪ Acoustic Intro ♪" },
+      { time: 16, text: "We were both young when I first saw you" },
+      { time: 20, text: "I close my eyes and the flashback starts" },
+      { time: 24, text: "I'm standing there on a balcony in summer air" },
+      { time: 32, text: "See the lights, see the party, the ball gowns" },
+      { time: 36, text: "See you make your way through the crowd and say, 'Hello'" },
+      { time: 43, text: "Little did I know" },
+      { time: 48, text: "That you were Romeo, you were throwing pebbles" },
+      { time: 52, text: "And my daddy said, 'Stay away from Juliet'" },
+      { time: 56, text: "And I was crying on the staircase" },
+      { time: 59, text: "Begging you, 'Please don't go,' and I said" },
+      { time: 64, text: "Romeo, take me somewhere we can be alone" },
+      { time: 68, text: "I'll be waiting, all there's left to do is run" },
+      { time: 72, text: "You'll be the prince and I'll be the princess" },
+      { time: 76, text: "It's a love story, baby, just say, 'Yes'" },
+      { time: 82, text: "So I sneak out to the garden to see you" },
+      { time: 86, text: "We keep quiet 'cause we're dead if they knew" },
+      { time: 90, text: "So close your eyes, escape this town for a little while" },
+      { time: 98, text: "'Cause you were Romeo, I was a scarlet letter" },
+      { time: 102, text: "And my daddy said, 'Stay away from Juliet'" },
+      { time: 113, text: "Romeo, take me somewhere we can be alone" },
+      { time: 121, text: "You'll be the prince and I'll be the princess" },
+      { time: 125, text: "It's a love story, baby, just say, 'Yes'" },
+      { time: 158, text: "I got tired of waiting, wondering if you were ever coming around" },
+      { time: 175, text: "He knelt to the ground and pulled out a ring and said" },
+      { time: 180, text: "Marry me, Juliet, you'll never have to be alone" },
+      { time: 184, text: "I love you and that's all I really know" },
+      { time: 192, text: "It's a love story, baby, just say, 'Yes'" }
+    ]
+  },
+  {
+    id: 3,
+    slug: "shake it off",
+    title: "Shake It Off (Taylor's Version)",
+    artist: "Taylor Swift",
+    era: "1989",
+    duration: "3:39",
+    audioSrc: "shake-it-off.mp3",
+    cover: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=80",
+    accent: "#38bdf8",
+    gradient: "linear-gradient(135deg, #0c4a6e 0%, #162838 55%, #121212 100%)",
+    lyrics: [
+      { time: 0, text: "♪ Drumbeat Intro ♪" },
+      { time: 6, text: "I stay out too late, got nothing in my brain" },
+      { time: 13, text: "That's what people say, mm-mm" },
+      { time: 20, text: "I go on too many dates, but I can't make 'em stay" },
+      { time: 28, text: "At least that's what people say, mm-mm" },
+      { time: 35, text: "But I keep cruising, can't stop, won't stop moving" },
+      { time: 42, text: "It's like I got this music in my mind saying, 'It's gonna be alright'" },
+      { time: 50, text: "'Cause the players gonna play, play, play, play, play" },
+      { time: 54, text: "And the haters gonna hate, hate, hate, hate, hate" },
+      { time: 57, text: "Baby, I'm just gonna shake, shake, shake, shake, shake" },
+      { time: 61, text: "I shake it off, I shake it off" },
+      { time: 65, text: "Heartbreakers gonna break, break, break, break, break" },
+      { time: 69, text: "And the fakers gonna fake, fake, fake, fake, fake" },
+      { time: 72, text: "Baby, I'm just gonna shake, shake, shake, shake, shake" },
+      { time: 76, text: "I shake it off, I shake it off" },
+      { time: 80, text: "I never miss a beat, I'm lightning on my feet" },
+      { time: 94, text: "I'm dancing on my own, I make the moves up as I go" },
+      { time: 124, text: "'Cause the players gonna play, play, play, play, play" },
+      { time: 131, text: "Baby, I'm just gonna shake, shake, shake, shake, shake" },
+      { time: 135, text: "I shake it off, I shake it off" },
+      { time: 155, text: "Hey, hey, hey! Just think while you've been getting down and out..." },
+      { time: 162, text: "You could've been getting down to this sick beat!" },
+      { time: 184, text: "'Cause the players gonna play, play, play, play, play" },
+      { time: 191, text: "Baby, I'm just gonna shake, shake, shake, shake, shake" },
+      { time: 195, text: "I shake it off, I shake it off!" }
+    ]
+  },
+  {
+    id: 4,
+    slug: "willow",
+    title: "willow",
+    artist: "Taylor Swift",
+    era: "folklore / evermore",
+    duration: "3:34",
+    audioSrc: "willow.mp3",
+    cover: "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=600&q=80",
+    accent: "#d6d3d1",
+    gradient: "linear-gradient(135deg, #44332a 0%, #241d19 55%, #121212 100%)",
+    lyrics: [
+      { time: 0, text: "♪ Acoustic Guitar Intro ♪" },
+      { time: 14, text: "I'm like the water when your ship rolled in that night" },
+      { time: 21, text: "Rough on the surface, but you cut through like a knife" },
+      { time: 28, text: "And if it was an open-shut case" },
+      { time: 31, text: "I never would've known from that look on your face" },
+      { time: 35, text: "Lost in your current like a priceless wine" },
+      { time: 41, text: "The more that you say, the less I know" },
+      { time: 45, text: "Wherever you stray, I follow" },
+      { time: 49, text: "I'm begging for you to take my hand" },
+      { time: 52, text: "Wreck my plans, that's my man" },
+      { time: 56, text: "Life was a willow and it bent right to your wind" },
+      { time: 63, text: "Head on the pillow, I could feel you sneaking in" },
+      { time: 70, text: "As if you were a mythical thing" },
+      { time: 74, text: "Like you were a trophy or a champion ring" },
+      { time: 84, text: "The more that you say, the less I know" },
+      { time: 88, text: "Wherever you stray, I follow" },
+      { time: 92, text: "I'm begging for you to take my hand" },
+      { time: 95, text: "Wreck my plans, that's my man" },
+      { time: 99, text: "You know that my train could take you home" },
+      { time: 102, text: "Anywhere else is hollow" },
+      { time: 127, text: "Wait for the signal and I'll meet you after dark" },
+      { time: 134, text: "Show me the places where the others gave you scars" },
+      { time: 155, text: "I'm begging for you to take my hand" },
+      { time: 158, text: "Wreck my plans, that's my man" }
+    ]
+  },
+  {
+    id: 5,
+    slug: "you belong with me",
+    title: "You Belong With Me (TV)",
+    artist: "Taylor Swift",
+    era: "Fearless",
+    duration: "3:51",
+    audioSrc: "you-belong-with-me.mp3",
+    cover: "https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?auto=format&fit=crop&w=600&q=80",
+    accent: "#facc15",
+    gradient: "linear-gradient(135deg, #6b4c14 0%, #2b2110 55%, #121212 100%)",
+    lyrics: [
+      { time: 0, text: "♪ Banjo & Guitar Intro ♪" },
+      { time: 8, text: "You're on the phone with your girlfriend, she's upset" },
+      { time: 12, text: "She's going off about something that you said" },
+      { time: 16, text: "'Cause she doesn't get your humor like I do" },
+      { time: 23, text: "I'm in the room, it's a typical Tuesday night" },
+      { time: 27, text: "I'm listening to the kind of music she doesn't like" },
+      { time: 31, text: "And she'll never know your story like I do" },
+      { time: 38, text: "But she wears short skirts, I wear T-shirts" },
+      { time: 42, text: "She's Cheer Captain and I'm on the bleachers" },
+      { time: 45, text: "Dreaming about the day when you wake up and find" },
+      { time: 49, text: "That what you're looking for has been here the whole time" },
+      { time: 53, text: "If you could see that I'm the one who understands you" },
+      { time: 57, text: "Been here all along, so why can't you see?" },
+      { time: 62, text: "You belong with me, you belong with me" },
+      { time: 71, text: "Walking the streets with you and your worn-out jeans" },
+      { time: 75, text: "I can't help thinking this is how it ought to be" },
+      { time: 101, text: "She wears high heels, I wear sneakers" },
+      { time: 105, text: "She's Cheer Captain and I'm on the bleachers" },
+      { time: 116, text: "If you could see that I'm the one who understands you" },
+      { time: 121, text: "Been here all along, so why can't you see?" },
+      { time: 125, text: "You belong with me" },
+      { time: 156, text: "Oh, I remember you driving to my house in the middle of the night" },
+      { time: 173, text: "Can't you see that I'm the one who understands you?" },
+      { time: 181, text: "You belong with me!" }
+    ]
+  },
+  {
+    id: 6,
+    slug: "anti hero",
+    title: "Anti-Hero",
+    artist: "Taylor Swift",
+    era: "Midnights",
+    duration: "3:20",
+    audioSrc: "anti-hero.mp3",
+    cover: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=600&q=80",
+    accent: "#a78bfa",
+    gradient: "linear-gradient(135deg, #2e1065 0%, #19132e 55%, #121212 100%)",
+    lyrics: [
+      { time: 0, text: "♪ Synth Pulse Intro ♪" },
+      { time: 8, text: "I have this thing where I get older but just never wiser" },
+      { time: 12, text: "Midnights become my afternoons" },
+      { time: 16, text: "When my depression works the graveyard shift" },
+      { time: 19, text: "All of the people I've ghosted stand there in the room" },
+      { time: 24, text: "I should not be left to my own devices" },
+      { time: 28, text: "They come with prices and vices, I end up in crisis" },
+      { time: 33, text: "I wake up screaming from dreaming" },
+      { time: 36, text: "One day I'll watch as you're leaving" },
+      { time: 38, text: "'Cause you got tired of my scheming" },
+      { time: 42, text: "It's me, hi, I'm the problem, it's me" },
+      { time: 46, text: "At tea time, everybody agrees" },
+      { time: 50, text: "I'll stare directly at the sun but never in the mirror" },
+      { time: 54, text: "It must be exhausting always rooting for the anti-hero" },
+      { time: 62, text: "Sometimes I feel like everybody is a sexy baby" },
+      { time: 66, text: "And I'm a monster on the hill" },
+      { time: 79, text: "Did you hear my covert narcissism I disguise as altruism?" },
+      { time: 94, text: "It's me, hi, I'm the problem, it's me" },
+      { time: 98, text: "At tea time, everybody agrees" },
+      { time: 102, text: "I'll stare directly at the sun but never in the mirror" },
+      { time: 106, text: "It must be exhausting always rooting for the anti-hero" }
+    ]
+  },
+  {
+    id: 7,
+    slug: "blank space",
+    title: "Blank Space (Taylor's Version)",
+    artist: "Taylor Swift",
+    era: "1989",
+    duration: "3:51",
+    audioSrc: "blank-space.mp3",
+    cover: "https://images.unsplash.com/photo-1513836279014-a89f7a76ae86?auto=format&fit=crop&w=600&q=80",
+    accent: "#7dd3fc",
+    gradient: "linear-gradient(135deg, #075985 0%, #152536 55%, #121212 100%)",
+    lyrics: [
+      { time: 0, text: "♪ Pen Click Intro ♪" },
+      { time: 8, text: "Nice to meet you, where you been?" },
+      { time: 11, text: "I could show you incredible things" },
+      { time: 13, text: "Magic, madness, heaven, sin" },
+      { time: 15, text: "Saw you there and I thought" },
+      { time: 17, text: "'Oh, my God, look at that face! You look like my next mistake'" },
+      { time: 22, text: "Love's a game, wanna play?" },
+      { time: 26, text: "New money, suit and tie, I can read you like a magazine" },
+      { time: 31, text: "Ain't it funny? Rumors fly, and I know you heard about me" },
+      { time: 36, text: "So hey, let's be friends, I'm dying to see how this one ends" },
+      { time: 41, text: "Grab your passport and my hand, I can make the bad guys good for a weekend" },
+      { time: 45, text: "So it's gonna be forever, or it's gonna go down in flames" },
+      { time: 50, text: "You can tell me when it's over, mm, if the high was worth the pain" },
+      { time: 55, text: "Got a long list of ex-lovers, they'll tell you I'm insane" },
+      { time: 59, text: "'Cause you know I love the players, and you love the game" },
+      { time: 64, text: "'Cause we're young, and we're reckless, we'll take this way too far" },
+      { time: 69, text: "It'll leave you breathless, mm, or with a nasty scar" },
+      { time: 74, text: "Got a long list of ex-lovers, they'll tell you I'm insane" },
+      { time: 78, text: "But I've got a blank space, baby, and I'll write your name" },
+      { time: 88, text: "Cherry lips, crystal skies, I could show you incredible things" },
+      { time: 124, text: "So it's gonna be forever, or it's gonna go down in flames" },
+      { time: 155, text: "But I've got a blank space, baby, and I'll write your name" },
+      { time: 164, text: "Boys only want love if it's torture" },
+      { time: 169, text: "Don't say I didn't, say I didn't warn ya" },
+      { time: 201, text: "But I've got a blank space, baby, and I'll write your name" }
+    ]
+  },
+  {
+    id: 8,
+    slug: "cardigan",
+    title: "cardigan",
+    artist: "Taylor Swift",
+    era: "folklore / evermore",
+    duration: "3:59",
+    audioSrc: "cardigan.mp3",
+    cover: "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=600&q=80",
+    accent: "#e5e5e5",
+    gradient: "linear-gradient(135deg, #3f3f46 0%, #202024 55%, #121212 100%)",
+    lyrics: [
+      { time: 0, text: "♪ Soft Piano & Vinyl Crackle ♪" },
+      { time: 10, text: "Vintage tee, brand new phone" },
+      { time: 14, text: "High heels on cobblestones" },
+      { time: 18, text: "When you are young, they assume you know nothing" },
+      { time: 25, text: "Sequin smile, black lipstick" },
+      { time: 29, text: "Sensual politics" },
+      { time: 33, text: "When you are young, they assume you know nothing" },
+      { time: 40, text: "But I knew you, dancing in your Levi's" },
+      { time: 44, text: "Drunk under a streetlight, I" },
+      { time: 48, text: "I knew you, hand under my sweatshirt" },
+      { time: 52, text: "Baby, kiss it better, I" },
+      { time: 56, text: "And when I felt like I was an old cardigan" },
+      { time: 60, text: "Under someone's bed" },
+      { time: 64, text: "You put me on and said I was your favorite" },
+      { time: 72, text: "A friend to all is a friend to none" },
+      { time: 76, text: "Chase two girls, lose the one" },
+      { time: 80, text: "When you are young, they assume you know nothing" },
+      { time: 87, text: "But I knew you, playing hide-and-seek" },
+      { time: 91, text: "And giving me your weekends, I" },
+      { time: 103, text: "And when I felt like I was an old cardigan" },
+      { time: 107, text: "Under someone's bed" },
+      { time: 111, text: "You put me on and said I was your favorite" },
+      { time: 136, text: "To kiss in cars and downtown bars was all we needed" },
+      { time: 144, text: "You drew stars around my scars, but now I'm bleeding" },
+      { time: 180, text: "I knew you'd linger like a tattoo kiss" },
+      { time: 196, text: "I knew you'd miss me once the thrill expired" },
+      { time: 204, text: "And I knew you'd come back to me" }
+    ]
+  },
+  {
+    id: 9,
+    slug: "cruel summer",
+    title: "Cruel Summer",
+    artist: "Taylor Swift",
+    era: "Lover",
+    duration: "2:58",
+    audioSrc: "cruel-summer.mp3",
+    cover: "https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=600&q=80",
+    accent: "#f472b6",
+    gradient: "linear-gradient(135deg, #831843 0%, #3b1429 55%, #121212 100%)",
+    lyrics: [
+      { time: 0, text: "♪ Synth Wave Intro ♪" },
+      { time: 6, text: "Fever dream high in the quiet of the night" },
+      { time: 9, text: "You know that I caught it" },
+      { time: 13, text: "Bad, bad boy, shiny toy with a price" },
+      { time: 16, text: "You know that I bought it" },
+      { time: 20, text: "Killing me slow, out the window" },
+      { time: 23, text: "I'm always waiting for you to be waiting below" },
+      { time: 27, text: "Devils roll the dice, angels roll their eyes" },
+      { time: 30, text: "What doesn't kill me makes me want you more" },
+      { time: 34, text: "And it's new, the shape of your body" },
+      { time: 37, text: "It's blue, the feeling I've got" },
+      { time: 40, text: "And it's ooh, whoa-oh, it's a cruel summer" },
+      { time: 47, text: "It's cool, that's what I tell 'em" },
+      { time: 51, text: "No rules in breakable heaven" },
+      { time: 54, text: "But ooh, whoa-oh, it's a cruel summer with you" },
+      { time: 62, text: "Hang your head low in the glow of the vending machine" },
+      { time: 66, text: "I'm not dying" },
+      { time: 90, text: "And it's new, the shape of your body" },
+      { time: 93, text: "It's blue, the feeling I've got" },
+      { time: 96, text: "And it's ooh, whoa-oh, it's a cruel summer" },
+      { time: 118, text: "I'm drunk in the back of the car" },
+      { time: 121, text: "And I cried like a baby coming home from the bar" },
+      { time: 125, text: "Said, 'I'm fine,' but it wasn't true" },
+      { time: 128, text: "I don't wanna keep secrets just to keep you" },
+      { time: 132, text: "And I snuck in through the garden gate" },
+      { time: 135, text: "Every night that summer just to seal my fate" },
+      { time: 139, text: "And I screamed for whatever it's worth" },
+      { time: 142, text: "'I love you,' ain't that the worst thing you ever heard?" },
+      { time: 145, text: "He looks up grinning like a devil!" }
+    ]
   }
+];
 
-  /* ---------- State ---------- */
-  const audio = $('#audio');
-  const seek = $('#seek');
-  const volume = $('#volume');
+const DB_NAME = "SwiftifyAudioDB";
+const STORE_NAME = "mp3Files";
 
-  const state = {
-    view: 'home',
-    playlistId: 'essentials',
-    query: '',
-    currentId: null,
-    baseQueue: [],      // the list the user started from, in order
-    queue: [],          // what actually plays (shuffled when shuffle is on)
-    index: -1,
-    shuffle: false,
-    repeat: 'off',      // 'off' | 'all' | 'one'
-    hasPlayed: false,
-    dragging: false,
-    showRemaining: true,
-    liked: new Set(store.get('liked', [])),
-    recent: store.get('recent', []).filter(id => byId[id])
-  };
+let dbInstance = null;
+let currentSongIndex = 0;
+let isPlaying = false;
+let isShuffle = false;
+let repeatMode = "all";
+let activeEraFilter = "all";
+let searchQuery = "";
+let likedSongs = new Set(JSON.parse(localStorage.getItem("swiftify_likes") || "[1, 9]"));
+let lastActiveLyricIdx = -1;
 
-  /* ---------- 3. RENDERING ---------- */
-  function cover(song, size = 'md') {
-    const title = size === 'sm' || size === 'xs' ? '' : `<span class="cover__title">${esc(song.title)}</span>`;
-    return `<span class="cover cover--${size}" style="--c1:${song.c1};--c2:${song.c2};--ink:${song.ink}">${title}</span>`;
-  }
+const audio = document.getElementById("audio-player");
+const mediaGrid = document.getElementById("media-grid");
+const gridHeading = document.getElementById("grid-heading");
+const trackCountLabel = document.getElementById("track-count-label");
+const searchInput = document.getElementById("search-input");
+const clearSearchBtn = document.getElementById("clear-search-btn");
+const localMp3Input = document.getElementById("local-mp3-input");
+const clearSavedMp3Btn = document.getElementById("clear-saved-mp3-btn");
 
-  function playlistInfo(id) {
-    if (id === 'liked') {
-      return { id, title: 'Liked Songs', songs: SONGS.filter(s => state.liked.has(s.id)), c1: '#5b3fd0', c2: '#c9b6ff', ink: '#ffffff' };
-    }
-    if (id.startsWith('album:')) {
-      const album = id.slice(6);
-      const songs = SONGS.filter(s => s.album === album);
-      return { id, title: album, songs, c1: songs[0].c1, c2: songs[0].c2, ink: songs[0].ink, year: songs[0].year };
-    }
-    return { id: 'essentials', title: 'Taylor Swift Essentials', songs: SONGS, c1: '#6a4bb5', c2: '#e39bc6', ink: '#ffffff' };
-  }
+const playPauseBtn = document.getElementById("play-pause-btn");
+const playPauseIcon = document.getElementById("play-pause-icon");
+const prevBtn = document.getElementById("prev-btn");
+const nextBtn = document.getElementById("next-btn");
+const shuffleBtn = document.getElementById("shuffle-btn");
+const repeatBtn = document.getElementById("repeat-btn");
+const progressSlider = document.getElementById("progress-slider");
+const currentTimeEl = document.getElementById("current-time");
+const totalDurationEl = document.getElementById("total-duration");
+const volumeSlider = document.getElementById("volume-slider");
+const muteBtn = document.getElementById("mute-btn");
+const volumeIcon = document.getElementById("volume-icon");
 
-  function playlistCover(p, size = 'md') {
-    return `<span class="cover cover--${size}" style="--c1:${p.c1};--c2:${p.c2};--ink:${p.ink}"><span class="cover__title">${esc(p.title)}</span></span>`;
-  }
+const playerCover = document.getElementById("player-cover");
+const playerTitle = document.getElementById("player-title");
+const playerArtist = document.getElementById("player-artist");
+const playerLikeBtn = document.getElementById("player-like-btn");
 
-  function songCard(song) {
-    return `
-      <button type="button" class="card" data-song="${song.id}" data-play="${song.id}" aria-label="Play ${esc(song.title)}">
-        <span class="card__art">${cover(song)}<span class="card__play"><svg class="icon icon--fill pp"><use href="#i-play"/></svg></span></span>
-        <span class="card__title">${esc(song.title)}</span>
-        <span class="card__sub">${esc(song.album)}</span>
-      </button>`;
-  }
+const panelEraName = document.getElementById("panel-era-name");
+const panelCover = document.getElementById("panel-cover");
+const panelTitle = document.getElementById("panel-title");
+const panelArtist = document.getElementById("panel-artist");
+const panelLikeBtn = document.getElementById("panel-like-btn");
+const lyricsBox = document.getElementById("lyrics-box");
+const lyricsPanel = document.getElementById("lyrics-panel");
+const toggleLyricsBtn = document.getElementById("toggle-lyrics-btn");
+const closeLyricsMobile = document.getElementById("close-lyrics-mobile");
+const toastEl = document.getElementById("toast");
 
-  function playlistCard(p) {
-    return `
-      <button type="button" class="card" data-open-playlist="${p.id}" aria-label="Open ${esc(p.title)}">
-        <span class="card__art">${playlistCover(p)}</span>
-        <span class="card__title">${esc(p.title)}</span>
-        <span class="card__sub">${plural(p.songs.length, 'song')}</span>
-      </button>`;
-  }
-
-  function songRow(song, i) {
-    const liked = state.liked.has(song.id);
-    return `
-      <li class="row" data-song="${song.id}">
-        <button type="button" class="row__main" data-play="${song.id}" aria-label="Play ${esc(song.title)}">
-          <span class="row__idx">
-            <span class="num">${i + 1}</span>
-            <svg class="icon icon--fill hov pp"><use href="#i-play"/></svg>
-            <span class="eq"><i></i><i></i><i></i></span>
-          </span>
-          ${cover(song, 'sm')}
-          <span class="row__title"><b>${esc(song.title)}</b><small>${ARTIST}</small></span>
-          <span class="row__album">${esc(song.album)}</span>
-        </button>
-        <button type="button" class="icon-btn like" data-like="${song.id}" aria-pressed="${liked}" aria-label="${liked ? 'Remove from' : 'Add to'} Liked Songs">${icon('heart')}</button>
-        <span class="row__time">${fmt(song.duration)}</span>
-      </li>`;
-  }
-
-  const rows = songs => songs.map(songRow).join('');
-
-  function renderHome() {
-    const h = new Date().getHours();
-    $('#greeting').textContent = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
-
-    ['anti-hero', 'cruel-summer', 'love-story'].forEach((id, n) => {
-      $('#stack-' + (n + 1)).innerHTML = cover(byId[id]);
-    });
-
-    const recent = state.recent.map(id => byId[id]);
-    $('#recent-grid').innerHTML = recent.length
-      ? recent.map(songCard).join('')
-      : '<p class="empty">Songs you play will show up here.</p>';
-
-    $('#top-grid').innerHTML = TOP_HITS.map(id => songCard(byId[id])).join('');
-    $('#album-grid').innerHTML = ALBUMS.map(a => playlistCard(playlistInfo('album:' + a))).join('');
-    $('#all-tracks').innerHTML = rows(SONGS);
-  }
-
-  function searchResults(q) {
-    q = q.trim().toLowerCase();
-    if (!q) return [];
-    return SONGS.filter(s => `${s.title} ${s.album} ${s.year} ${ARTIST}`.toLowerCase().includes(q));
-  }
-
-  function renderSearch() {
-    const body = $('#search-body');
-    const q = state.query.trim();
-    if (!q) {
-      body.innerHTML = `
-        <section class="section" style="margin-top:0">
-          <h2>Browse all</h2>
-          <div class="grid">
-            ${ALBUMS.map(a => {
-              const p = playlistInfo('album:' + a);
-              return `<button type="button" class="tile" data-open-playlist="${p.id}" style="--c1:${p.c1};--c2:${p.c2};--ink:${p.ink}"><b>${esc(a)}</b><span>${plural(p.songs.length, 'song')}</span></button>`;
-            }).join('')}
-          </div>
-        </section>`;
+function openAudioDB() {
+  return new Promise((resolve, reject) => {
+    if (dbInstance) {
+      resolve(dbInstance);
       return;
     }
-    const results = searchResults(q);
-    body.innerHTML = results.length
-      ? `<ol class="tracks" data-context="search">${rows(results)}</ol>`
-      : `<p class="empty">No songs match “${esc(q)}”. Try a song title or an album like Midnights.</p>`;
-  }
-
-  function renderLibrary() {
-    const lists = ['essentials', 'liked', ...ALBUMS.map(a => 'album:' + a)].map(playlistInfo);
-    $('#library-playlists').innerHTML = lists.map(playlistCard).join('');
-    const liked = SONGS.filter(s => state.liked.has(s.id));
-    $('#library-liked').innerHTML = liked.length
-      ? `<ol class="tracks">${rows(liked)}</ol>`
-      : '<p class="empty">Tap the heart on any song to save it here.</p>';
-  }
-
-  function renderPlaylist() {
-    const p = playlistInfo(state.playlistId);
-    const mins = Math.round(p.songs.reduce((sum, s) => sum + s.duration, 0) / 60);
-    const meta = p.songs.length
-      ? `${ARTIST}, ${plural(p.songs.length, 'song')}, ${mins} min`
-      : `${ARTIST}, no songs yet`;
-    $('#playlist-body').innerHTML = `
-      <div class="pl-head">
-        ${playlistCover(p, 'xl')}
-        <div>
-          <h1>${esc(p.title)}</h1>
-          <p>${meta}</p>
-          <div class="pl-actions">
-            <button type="button" class="btn btn--primary" data-action="play-context" data-ctx="${p.id}">${icon('play', true)}Play</button>
-            <button type="button" class="btn btn--ghost" data-action="shuffle-context" data-ctx="${p.id}">${icon('shuffle')}Shuffle</button>
-          </div>
-        </div>
-      </div>
-      ${p.songs.length
-        ? `<ol class="tracks" data-context="${p.id}">${rows(p.songs)}</ol>`
-        : '<p class="empty">Tap the heart on any song to add it to this playlist.</p>'}`;
-  }
-
-  function render() {
-    renderHome();
-    renderSearch();
-    renderLibrary();
-    renderPlaylist();
-    $('#liked-count').textContent = state.liked.size ? `(${state.liked.size})` : '';
-    syncUI();
-  }
-
-  /* Update everything that depends on "what is playing / liked right now" */
-  function syncUI() {
-    const playing = !audio.paused && !audio.ended;
-    document.body.classList.toggle('is-playing', playing);
-
-    $$('[data-song]').forEach(el => el.classList.toggle('is-current', el.dataset.song === state.currentId));
-
-    $$('[data-play]').forEach(el => {
-      const use = $('.pp use', el);
-      if (use) use.setAttribute('href', el.dataset.play === state.currentId && playing ? '#i-pause' : '#i-play');
-    });
-
-    const cur = byId[state.currentId];
-    $('#hero-sub').textContent = playing && cur
-      ? `Now playing: ${cur.title}, from ${cur.album}`
-      : 'Ten Taylor Swift songs, ready when you are.';
-
-    $('#play-icon use').setAttribute('href', playing ? '#i-pause' : '#i-play');
-    $('#btn-play').setAttribute('aria-label', playing ? 'Pause' : 'Play');
-
-    $$('[data-like]').forEach(btn => {
-      const on = state.liked.has(btn.dataset.like);
-      btn.setAttribute('aria-pressed', on);
-      btn.setAttribute('aria-label', on ? 'Remove from Liked Songs' : 'Add to Liked Songs');
-    });
-
-    $$('.shortcuts button').forEach(btn =>
-      btn.classList.toggle('is-active', state.view === 'playlist' && btn.dataset.openPlaylist === state.playlistId));
-  }
-
-  /* ---------- 4. NAVIGATION ---------- */
-  let enterTimer;
-  function setView(name, playlistId) {
-    state.view = name;
-    if (playlistId) state.playlistId = playlistId;
-    $$('.view').forEach(v => { v.hidden = v.id !== 'view-' + name; });
-    $$('.nav button').forEach(b => {
-      if (b.dataset.view === name) b.setAttribute('aria-current', 'page');
-      else b.removeAttribute('aria-current');
-    });
-    closeNowPlaying();
-    render();
-    $('#main').scrollTop = 0;
-
-    const view = $('#view-' + name);
-    view.classList.remove('enter');
-    void view.offsetWidth;                         // restart the animation
-    $$('.card, .row, .tile', view).forEach((el, i) => el.style.setProperty('--i', i));
-    view.classList.add('enter');
-    clearTimeout(enterTimer);
-    enterTimer = setTimeout(() => view.classList.remove('enter'), 1300);
-
-    if (name === 'search') $('#search-input').focus();
-  }
-
-  /* ---------- 5. PLAYBACK ---------- */
-  function contextSongs(ctx) {
-    if (ctx === 'recent') return state.recent.map(id => byId[id]);
-    if (ctx === 'top') return TOP_HITS.map(id => byId[id]);
-    if (ctx === 'search') return searchResults(state.query);
-    return playlistInfo(ctx || 'essentials').songs;
-  }
-
-  function buildQueue(currentId) {
-    if (state.shuffle) {
-      const rest = shuffleArray(state.baseQueue.filter(id => id !== currentId));
-      state.queue = [currentId, ...rest];
-      state.index = 0;
-    } else {
-      state.queue = [...state.baseQueue];
-      state.index = state.queue.indexOf(currentId);
-    }
-  }
-
-  function load(id, { autoplay = true } = {}) {
-    const song = byId[id];
-    if (!song) return;
-    state.currentId = id;
-    audio.src = song.file;
-
-    $('#player-cover').innerHTML = cover(song, 'xs');
-    $('#player-title').textContent = song.title;
-    $('#player-artist').textContent = ARTIST;
-    $('#player-like').dataset.like = id;
-    applyTheme(song);
-    updateProgress();
-
-    if (autoplay) {
-      state.hasPlayed = true;
-      const p = audio.play();
-      if (p && p.catch) p.catch(() => { /* real load errors are handled by the 'error' event */ });
-      state.recent = [id, ...state.recent.filter(x => x !== id)].slice(0, 5);
-      store.set('recent', state.recent);
-      document.title = `${song.title}, ${ARTIST}`;
-      render();
-    } else {
-      syncUI();
-    }
-    updateMediaSession(song);
-  }
-
-  function playSong(id, ctx) {
-    let list = contextSongs(ctx).map(s => s.id);
-    if (!list.includes(id)) list = SONGS.map(s => s.id);
-    state.baseQueue = list;
-    buildQueue(id);
-    load(id);
-  }
-
-  function togglePlay() {
-    if (!state.currentId) return playSong(SONGS[0].id, 'essentials');
-    if (audio.paused) {
-      state.hasPlayed = true;
-      const p = audio.play();
-      if (p && p.catch) p.catch(() => {});
-    } else {
-      audio.pause();
-    }
-  }
-
-  function next(fromEnded = false) {
-    if (!state.queue.length) return;
-    if (fromEnded && state.repeat === 'one') {
-      audio.currentTime = 0;
-      audio.play();
-      return;
-    }
-    let i = state.index + 1;
-    if (i >= state.queue.length) {
-      if (fromEnded && state.repeat === 'off') {   // reached the end of the list: stop
-        audio.pause();
-        audio.currentTime = 0;
-        syncUI();
-        return;
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = (e) => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains(STORE_NAME)) {
+        db.createObjectStore(STORE_NAME, { keyPath: "songId" });
       }
-      i = 0;
-    }
-    state.index = i;
-    load(state.queue[i]);
-  }
-
-  function prev() {
-    if (!state.queue.length) return;
-    if (audio.currentTime > 3) { audio.currentTime = 0; return; }   // first press restarts the song
-    let i = state.index - 1;
-    if (i < 0) i = state.queue.length - 1;
-    state.index = i;
-    load(state.queue[i]);
-  }
-
-  function setShuffle(on) {
-    state.shuffle = on;
-    const btn = $('#btn-shuffle');
-    btn.setAttribute('aria-pressed', on);
-    btn.setAttribute('aria-label', on ? 'Shuffle on' : 'Shuffle off');
-    if (state.currentId && state.baseQueue.length) buildQueue(state.currentId);
-  }
-
-  function cycleRepeat() {
-    const modes = ['off', 'all', 'one'];
-    state.repeat = modes[(modes.indexOf(state.repeat) + 1) % modes.length];
-    const btn = $('#btn-repeat');
-    btn.dataset.mode = state.repeat;
-    btn.setAttribute('aria-pressed', state.repeat !== 'off');
-    btn.setAttribute('aria-label', { off: 'Repeat off', all: 'Repeat all songs', one: 'Repeat this song' }[state.repeat]);
-    toast({ off: 'Repeat off', all: 'Repeating all songs', one: 'Repeating this song' }[state.repeat]);
-  }
-
-  function playContext(ctx, shuffle = false) {
-    const list = contextSongs(ctx);
-    if (!list.length) return toast('Nothing here yet. Tap the heart on a song first.');
-    state.baseQueue = list.map(s => s.id);
-    if (shuffle) setShuffle(true);
-    const startId = shuffle ? list[Math.floor(Math.random() * list.length)].id : list[0].id;
-    buildQueue(startId);
-    load(startId);
-  }
-
-  function heartBurst(btn) {
-    if (!btn || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const r = btn.getBoundingClientRect();
-    const colors = ['#ff8fc7', '#b9a2ff', '#ffd27a', '#8fd5ff', '#ff7aa8'];
-    for (let i = 0; i < 7; i++) {
-      const el = document.createElement('span');
-      el.className = 'float-heart';
-      el.innerHTML = icon('heart');
-      el.style.left = (r.left + r.width / 2 - 9 + (Math.random() * 16 - 8)) + 'px';
-      el.style.top = (r.top + r.height / 2 - 9) + 'px';
-      el.style.color = colors[i % colors.length];
-      el.style.setProperty('--dx', (Math.random() * 70 - 35) + 'px');
-      el.style.animationDelay = (i * 50) + 'ms';
-      document.body.appendChild(el);
-      setTimeout(() => el.remove(), 1200);
-    }
-  }
-
-  function toggleLike(id, btn) {
-    if (!id) return;
-    if (state.liked.has(id)) {
-      state.liked.delete(id);
-      toast('Removed from Liked Songs');
-    } else {
-      state.liked.add(id);
-      heartBurst(btn);
-      toast('Added to Liked Songs');
-    }
-    store.set('liked', [...state.liked]);
-    render();
-  }
-
-  /* ---------- 6. PLAYER CONTROLS ---------- */
-  function updateProgress(previewValue) {
-    const song = byId[state.currentId];
-    const dur = isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (song ? song.duration : 0);
-    const t = previewValue != null ? (previewValue / 1000) * dur : (audio.currentTime || 0);
-    const pct = dur ? Math.min(100, (t / dur) * 100) : 0;
-    if (previewValue == null) seek.value = Math.round(pct * 10);
-    seek.style.setProperty('--pct', pct + '%');
-    $('#elapsed').textContent = fmt(t);
-    $('#total').textContent = state.showRemaining ? '-' + fmt(Math.max(0, dur - t)) : fmt(dur);
-  }
-
-  function updateVolumeUI() {
-    const muted = audio.muted || audio.volume === 0;
-    $('#btn-mute use').setAttribute('href', muted ? '#i-mute' : '#i-volume');
-    $('#btn-mute').setAttribute('aria-label', muted ? 'Unmute' : 'Mute');
-    volume.style.setProperty('--pct', (muted ? 0 : audio.volume * 100) + '%');
-  }
-
-  let toastTimer;
-  function toast(msg, ms = 2400) {
-    const el = $('#toast');
-    el.textContent = msg;
-    el.classList.add('show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove('show'), ms);
-  }
-
-  function updateMediaSession(song) {
-    if (!('mediaSession' in navigator) || typeof MediaMetadata === 'undefined') return;
-    navigator.mediaSession.metadata = new MediaMetadata({ title: song.title, artist: ARTIST, album: song.album });
-  }
-
-  /* The whole app tints itself with the colors of the song that is playing */
-  function applyTheme(song) {
-    const root = document.documentElement;
-    root.style.setProperty('--np1', song.c1);
-    root.style.setProperty('--np2', song.c2);
-    const vinyl = $('#vinyl');
-    vinyl.style.setProperty('--c1', song.c1);
-    vinyl.style.setProperty('--c2', song.c2);
-    $('#np-title').textContent = song.title;
-    $('#np-sub').textContent = `${ARTIST}, ${song.album} (${song.year})`;
-  }
-
-  function openNowPlaying() {
-    $('#np').hidden = false;
-    $('#btn-expand').setAttribute('aria-expanded', 'true');
-    $('#np-close').focus();
-  }
-  function closeNowPlaying() {
-    $('#np').hidden = true;
-    $('#btn-expand').setAttribute('aria-expanded', 'false');
-  }
-
-  // Bouncing bars for the now-playing screen (CSS-animated, only move while music plays)
-  $('#viz').innerHTML = Array.from({ length: 30 }, () =>
-    `<i style="--t:${(0.55 + Math.random() * 0.8).toFixed(2)}s;--d:-${(Math.random() * 1.5).toFixed(2)}s;--h:${(0.35 + Math.random() * 0.65).toFixed(2)}"></i>`
-  ).join('');
-
-  /* ---------- 7. EVENTS ---------- */
-  document.addEventListener('click', e => {
-    let el;
-
-    if ((el = e.target.closest('[data-play]'))) {
-      const id = el.dataset.play;
-      const ctx = el.closest('[data-context]')?.dataset.context || 'essentials';
-      if (id === state.currentId && state.hasPlayed) togglePlay();
-      else playSong(id, ctx);
-      return;
-    }
-    if ((el = e.target.closest('[data-like]'))) { toggleLike(el.dataset.like, el); return; }
-    if ((el = e.target.closest('[data-open-playlist]'))) { setView('playlist', el.dataset.openPlaylist); return; }
-    if ((el = e.target.closest('[data-view]'))) { e.preventDefault(); setView(el.dataset.view); return; }
-    if ((el = e.target.closest('[data-action]'))) {
-      if (el.dataset.action === 'play-context') playContext(el.dataset.ctx, false);
-      if (el.dataset.action === 'shuffle-context') playContext(el.dataset.ctx, true);
-    }
-  });
-
-  $('#btn-expand').addEventListener('click', () => ($('#np').hidden ? openNowPlaying() : closeNowPlaying()));
-  $('#np-close').addEventListener('click', closeNowPlaying);
-  $('#player-cover').addEventListener('click', () => ($('#np').hidden ? openNowPlaying() : closeNowPlaying()));
-  $('#btn-play').addEventListener('click', togglePlay);
-  $('#btn-next').addEventListener('click', () => next(false));
-  $('#btn-prev').addEventListener('click', prev);
-  $('#btn-shuffle').addEventListener('click', () => setShuffle(!state.shuffle));
-  $('#btn-repeat').addEventListener('click', cycleRepeat);
-
-  $('#total').addEventListener('click', () => { state.showRemaining = !state.showRemaining; updateProgress(); });
-
-  // Progress bar: preview while dragging, jump when released
-  seek.addEventListener('input', () => { state.dragging = true; updateProgress(Number(seek.value)); });
-  seek.addEventListener('change', () => {
-    const song = byId[state.currentId];
-    const dur = isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (song ? song.duration : 0);
-    if (state.currentId) audio.currentTime = (Number(seek.value) / 1000) * dur;
-    state.dragging = false;
-    updateProgress();
-  });
-
-  // Volume + mute
-  volume.addEventListener('input', () => {
-    audio.volume = Number(volume.value) / 100;
-    audio.muted = false;
-    store.set('volume', Number(volume.value));
-  });
-  $('#btn-mute').addEventListener('click', () => { audio.muted = !audio.muted; });
-
-  // Search
-  $('#search-input').addEventListener('input', e => {
-    state.query = e.target.value;
-    renderSearch();
-    syncUI();
-  });
-
-  // Audio element events
-  audio.addEventListener('play', syncUI);
-  audio.addEventListener('pause', syncUI);
-  audio.addEventListener('timeupdate', () => { if (!state.dragging) updateProgress(); });
-  audio.addEventListener('loadedmetadata', () => updateProgress());
-  audio.addEventListener('durationchange', () => updateProgress());
-  audio.addEventListener('volumechange', updateVolumeUI);
-  audio.addEventListener('ended', () => next(true));
-  audio.addEventListener('error', () => {
-    const song = byId[state.currentId];
-    const code = audio.error ? audio.error.code : '?';
-    console.error('Swiftify audio error', code, audio.currentSrc || audio.src);
-    if (song) {
-      toast(`Couldn't load “${song.title}” (error ${code}, ${song.file}). Tap "Add songs" on the Home page and pick your MP3 files.`, 9000);
-    }
-    syncUI();
-  });
-
-  // Fallback: let the user pick the MP3 files themselves, matched by file name
-  $('#btn-add-songs').addEventListener('click', () => $('#song-picker').click());
-  $('#song-picker').addEventListener('change', e => {
-    let matched = 0;
-    [...e.target.files].forEach(file => {
-      const name = file.name.toLowerCase();
-      const song = SONGS.find(s => name.includes(s.id));
-      if (song) {
-        song.file = URL.createObjectURL(file);
-        songDB.put(song.id, file).catch(() => { /* saving is a bonus; playing still works */ });
-        matched++;
-      }
-    });
-    e.target.value = '';
-    if (!matched) return toast('None of those files matched. Pick files like anti-hero_mp3.mp3.', 6000);
-    toast(`Loaded ${plural(matched, 'song')} and saved them in this browser. Press play.`, 4000);
-    if (state.currentId) {
-      const wasPlaying = !audio.paused;
-      load(state.currentId, { autoplay: wasPlaying || state.hasPlayed });
-    }
-  });
-
-  // Space bar toggles play/pause (unless typing or on a button)
-  document.addEventListener('keydown', e => {
-    if (e.code === 'Escape' && !$('#np').hidden) { closeNowPlaying(); return; }
-    if (e.code !== 'Space') return;
-    if (e.target.closest('input, textarea, button, a')) return;
-    e.preventDefault();
-    togglePlay();
-  });
-
-  // Media keys / lock screen controls
-  if ('mediaSession' in navigator) {
-    const actions = {
-      play: togglePlay,
-      pause: togglePlay,
-      previoustrack: prev,
-      nexttrack: () => next(false)
     };
-    Object.entries(actions).forEach(([name, fn]) => {
-      try { navigator.mediaSession.setActionHandler(name, fn); } catch { /* not supported */ }
+    req.onsuccess = (e) => {
+      dbInstance = e.target.result;
+      resolve(dbInstance);
+    };
+    req.onerror = (e) => reject(e.target.error);
+  });
+}
+
+async function saveBlobToDB(songId, blob, fileName) {
+  const db = await openAudioDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readwrite");
+    const store = tx.objectStore(STORE_NAME);
+    store.put({ songId, blob, fileName });
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function loadSavedBlobsFromDB() {
+  const db = await openAudioDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readonly");
+    const store = tx.objectStore(STORE_NAME);
+    const req = store.getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function clearSavedBlobsFromDB() {
+  const db = await openAudioDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readwrite");
+    const store = tx.objectStore(STORE_NAME);
+    const req = store.clear();
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function restoreSavedAudio() {
+  try {
+    const records = await loadSavedBlobsFromDB();
+    let restoredCount = 0;
+    records.forEach((rec) => {
+      const idx = SONGS.findIndex((s) => s.id === rec.songId);
+      if (idx !== -1 && rec.blob) {
+        SONGS[idx].audioSrc = URL.createObjectURL(rec.blob);
+        restoredCount++;
+      }
+    });
+    if (restoredCount > 0) {
+      showToast(`Restored ${restoredCount} saved MP3 file(s) from browser storage!`);
+    }
+  } catch (err) {
+    console.warn("IndexedDB restore error:", err);
+  }
+}
+
+async function init() {
+  setDynamicGreeting();
+  setupEventListeners();
+  audio.volume = parseFloat(volumeSlider.value);
+  await restoreSavedAudio();
+  renderCards();
+  loadSong(currentSongIndex, false);
+}
+
+function setDynamicGreeting() {
+  const hour = new Date().getHours();
+  const greetingEl = document.getElementById("greeting-text");
+  if (hour < 12) greetingEl.textContent = "Good morning, Swiftie ☀️";
+  else if (hour < 18) greetingEl.textContent = "Good afternoon, Swiftie ✨";
+  else greetingEl.textContent = "Meet me at midnight 🌙";
+}
+
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add("show");
+  clearTimeout(toastEl._timer);
+  toastEl._timer = setTimeout(() => toastEl.classList.remove("show"), 2800);
+}
+
+function getFilteredSongs() {
+  return SONGS.filter((song) => {
+    const matchesEra =
+      activeEraFilter === "all" ||
+      (activeEraFilter === "Liked" && likedSongs.has(song.id)) ||
+      song.era === activeEraFilter;
+
+    const q = searchQuery.trim().toLowerCase();
+    const matchesQuery =
+      !q ||
+      song.title.toLowerCase().includes(q) ||
+      song.era.toLowerCase().includes(q) ||
+      song.lyrics.some((line) => line.text.toLowerCase().includes(q));
+
+    return matchesEra && matchesQuery;
+  });
+}
+
+function renderCards() {
+  const filtered = getFilteredSongs();
+  trackCountLabel.textContent = `${filtered.length} ${filtered.length === 1 ? "song" : "songs"}`;
+
+  if (filtered.length === 0) {
+    mediaGrid.innerHTML = `
+      <div style="grid-column: 1/-1; text-align:center; padding: 40px 16px; color: var(--text-muted);">
+        <i class="fa-solid fa-music" style="font-size:2rem; margin-bottom:10px; color: var(--accent-primary);"></i>
+        <p>No Swiftie tracks matched your search or filter.</p>
+      </div>`;
+    return;
+  }
+
+  mediaGrid.innerHTML = filtered
+    .map((song) => {
+      const globalIdx = SONGS.findIndex((s) => s.id === song.id);
+      const isCurrent = globalIdx === currentSongIndex;
+      const iconClass = isCurrent && isPlaying ? "fa-pause" : "fa-play";
+      const hasAudioBadge = song.audioSrc ? "MP3 Ready" : "Needs MP3";
+
+      return `
+        <article class="track-card ${isCurrent ? "playing" : ""}" data-index="${globalIdx}">
+          <div class="card-artwork-wrap">
+            <img src="${song.cover}" alt="${song.title} album art" loading="lazy" />
+            <button class="card-play-fab" data-play-index="${globalIdx}" aria-label="Play ${song.title}">
+              <i class="fa-solid ${iconClass}"></i>
+            </button>
+          </div>
+          <div class="card-title" title="${song.title}">${song.title}</div>
+          <div class="card-subtitle">
+            <span class="era-pill-mini">${hasAudioBadge}</span>
+            <span>${song.duration}</span>
+          </div>
+        </article>
+      `;
+    })
+    .join("");
+}
+
+function loadSong(index, autoplay = true) {
+  currentSongIndex = index;
+  const song = SONGS[currentSongIndex];
+  lastActiveLyricIdx = -1;
+
+  audio.src = song.audioSrc || "";
+
+  playerCover.src = song.cover;
+  playerTitle.textContent = song.title;
+  playerArtist.textContent = `${song.artist} • ${song.era}`;
+
+  panelEraName.textContent = song.era;
+  panelCover.src = song.cover;
+  panelTitle.textContent = song.title;
+  panelArtist.textContent = song.artist;
+  document.getElementById("hero-cover-img").src = song.cover;
+
+  document.documentElement.style.setProperty("--accent-primary", song.accent);
+  document.documentElement.style.setProperty("--hero-gradient", song.gradient);
+
+  progressSlider.value = 0;
+  currentTimeEl.textContent = "0:00";
+  totalDurationEl.textContent = song.duration;
+
+  updateLikeButtons();
+  renderLyrics(song);
+  renderCards();
+
+  if (autoplay) {
+    playAudio();
+  }
+}
+
+function renderLyrics(song) {
+  lyricsBox.innerHTML = song.lyrics
+    .map(
+      (line, idx) => `
+      <div class="lyric-line" data-lyric-idx="${idx}" data-time="${line.time}">
+        ${line.text}
+      </div>`
+    )
+    .join("");
+  lyricsBox.scrollTop = 0;
+}
+
+function playAudio() {
+  const song = SONGS[currentSongIndex];
+  if (!song.audioSrc) {
+    isPlaying = false;
+    updatePlayButtons();
+    showToast("Click 'Load MP3 Files' to select & save your songs!");
+    return;
+  }
+
+  audio
+    .play()
+    .then(() => {
+      isPlaying = true;
+      updatePlayButtons();
+      renderCards();
+    })
+    .catch((err) => {
+      isPlaying = false;
+      updatePlayButtons();
+      showToast("Could not play this audio file.");
+      console.warn("Audio playback error:", err);
+    });
+}
+
+function pauseAudio() {
+  audio.pause();
+  isPlaying = false;
+  updatePlayButtons();
+  renderCards();
+}
+
+function togglePlayPause() {
+  if (isPlaying) pauseAudio();
+  else playAudio();
+}
+
+function updatePlayButtons() {
+  playPauseIcon.className = isPlaying ? "fa-solid fa-pause" : "fa-solid fa-play";
+}
+
+function playNext() {
+  if (isShuffle) {
+    let nextIdx;
+    do {
+      nextIdx = Math.floor(Math.random() * SONGS.length);
+    } while (nextIdx === currentSongIndex && SONGS.length > 1);
+    loadSong(nextIdx, true);
+  } else {
+    const nextIdx = (currentSongIndex + 1) % SONGS.length;
+    loadSong(nextIdx, true);
+  }
+}
+
+function playPrev() {
+  if (audio.currentTime > 3) {
+    audio.currentTime = 0;
+    return;
+  }
+  const prevIdx = (currentSongIndex - 1 + SONGS.length) % SONGS.length;
+  loadSong(prevIdx, true);
+}
+
+function syncLyricsToTime(currentTime) {
+  const song = SONGS[currentSongIndex];
+  if (!song || !song.lyrics.length) return;
+
+  let activeIdx = 0;
+  for (let i = 0; i < song.lyrics.length; i++) {
+    if (currentTime >= song.lyrics[i].time) {
+      activeIdx = i;
+    } else {
+      break;
+    }
+  }
+
+  if (activeIdx !== lastActiveLyricIdx) {
+    lastActiveLyricIdx = activeIdx;
+    const lineEls = lyricsBox.querySelectorAll(".lyric-line");
+
+    lineEls.forEach((el, idx) => {
+      el.classList.remove("active", "past");
+      if (idx < activeIdx) el.classList.add("past");
+      if (idx === activeIdx) {
+        el.classList.add("active");
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
     });
   }
+}
 
-  /* ---------- 8. START ---------- */
-  async function restoreSavedSongs() {
+function formatTime(sec) {
+  if (isNaN(sec) || !isFinite(sec)) return "0:00";
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${m}:${s < 10 ? "0" : ""}${s}`;
+}
+
+function toggleLikeCurrent() {
+  const id = SONGS[currentSongIndex].id;
+  if (likedSongs.has(id)) {
+    likedSongs.delete(id);
+    showToast("Removed from Liked Songs");
+  } else {
+    likedSongs.add(id);
+    showToast("Added to Liked Songs ♥");
+  }
+  localStorage.setItem("swiftify_likes", JSON.stringify([...likedSongs]));
+  updateLikeButtons();
+  if (activeEraFilter === "Liked") renderCards();
+}
+
+function updateLikeButtons() {
+  const isLiked = likedSongs.has(SONGS[currentSongIndex].id);
+  [playerLikeBtn, panelLikeBtn].forEach((btn) => {
+    btn.classList.toggle("liked", isLiked);
+    btn.innerHTML = isLiked
+      ? '<i class="fa-solid fa-heart"></i>'
+      : '<i class="fa-regular fa-heart"></i>';
+  });
+}
+
+function setEraFilter(era) {
+  activeEraFilter = era;
+  gridHeading.textContent = era === "all" ? "Featured Eras Tracks" : `${era} Era`;
+
+  document.querySelectorAll(".era-filter-btn, .chip").forEach((el) => {
+    el.classList.toggle("active", el.dataset.era === era);
+  });
+
+  renderCards();
+}
+
+function setupEventListeners() {
+  localMp3Input.addEventListener("change", async (e) => {
+    const files = [...e.target.files];
+    if (!files.length) return;
+
+    let savedCount = 0;
+    const usedIndices = new Set();
+
+    for (const file of files) {
+      const cleanName = file.name
+        .toLowerCase()
+        .replace(/\.[^/.]+$/, "")
+        .replace(/[-_]+/g, " ");
+
+      let targetIdx = SONGS.findIndex(
+        (s, idx) => !usedIndices.has(idx) && cleanName.includes(s.slug)
+      );
+
+      if (targetIdx === -1) {
+        targetIdx = SONGS.findIndex((_, idx) => !usedIndices.has(idx));
+      }
+
+      if (targetIdx !== -1) {
+        usedIndices.add(targetIdx);
+        const song = SONGS[targetIdx];
+        song.audioSrc = URL.createObjectURL(file);
+        try {
+          await saveBlobToDB(song.id, file, file.name);
+          savedCount++;
+        } catch (err) {
+          console.warn("IndexedDB save error:", err);
+        }
+      }
+    }
+
+    localMp3Input.value = "";
+    renderCards();
+    loadSong(currentSongIndex, true);
+    showToast(`Saved ${savedCount} MP3 file(s) to browser storage!`);
+  });
+
+  clearSavedMp3Btn.addEventListener("click", async () => {
     try {
-      const saved = await songDB.all();
-      Object.entries(saved).forEach(([id, file]) => {
-        if (byId[id]) byId[id].file = URL.createObjectURL(file);
+      await clearSavedBlobsFromDB();
+      SONGS.forEach((s) => {
+        s.audioSrc = "";
       });
-    } catch { /* no saved songs, or storage is blocked: use the songs folder */ }
+      pauseAudio();
+      audio.src = "";
+      renderCards();
+      showToast("Cleared saved MP3 files from browser storage.");
+    } catch (err) {
+      console.warn("IndexedDB clear error:", err);
+    }
+  });
+
+  playPauseBtn.addEventListener("click", togglePlayPause);
+  nextBtn.addEventListener("click", playNext);
+  prevBtn.addEventListener("click", playPrev);
+
+  shuffleBtn.addEventListener("click", () => {
+    isShuffle = !isShuffle;
+    shuffleBtn.classList.toggle("active", isShuffle);
+    showToast(isShuffle ? "Shuffle On 🔀" : "Shuffle Off");
+  });
+
+  repeatBtn.addEventListener("click", () => {
+    if (repeatMode === "all") {
+      repeatMode = "one";
+      repeatBtn.classList.add("active");
+      repeatBtn.innerHTML = '<i class="fa-solid fa-repeat"></i><span style="font-size:0.6rem;position:absolute;top:-2px;right:-4px;">1</span>';
+      showToast("Repeat Current Track 🔂");
+    } else if (repeatMode === "one") {
+      repeatMode = "off";
+      repeatBtn.classList.remove("active");
+      repeatBtn.innerHTML = '<i class="fa-solid fa-repeat"></i>';
+      showToast("Repeat Off");
+    } else {
+      repeatMode = "all";
+      repeatBtn.classList.add("active");
+      showToast("Repeat Playlist 🔁");
+    }
+  });
+  repeatBtn.classList.add("active");
+
+  audio.addEventListener("timeupdate", () => {
+    if (audio.duration) {
+      const pct = (audio.currentTime / audio.duration) * 100;
+      progressSlider.value = pct;
+      currentTimeEl.textContent = formatTime(audio.currentTime);
+      totalDurationEl.textContent = formatTime(audio.duration);
+    }
+    syncLyricsToTime(audio.currentTime);
+  });
+
+  audio.addEventListener("ended", () => {
+    if (repeatMode === "one") {
+      audio.currentTime = 0;
+      playAudio();
+    } else if (repeatMode === "all" || isShuffle) {
+      playNext();
+    } else if (currentSongIndex < SONGS.length - 1) {
+      playNext();
+    } else {
+      isPlaying = false;
+      updatePlayButtons();
+    }
+  });
+
+  progressSlider.addEventListener("input", () => {
+    if (audio.duration) {
+      audio.currentTime = (progressSlider.value / 100) * audio.duration;
+      syncLyricsToTime(audio.currentTime);
+    }
+  });
+
+  lyricsBox.addEventListener("click", (e) => {
+    const lineEl = e.target.closest(".lyric-line");
+    if (!lineEl) return;
+    const targetTime = parseFloat(lineEl.dataset.time);
+    audio.currentTime = targetTime;
+    if (!isPlaying) playAudio();
+    syncLyricsToTime(targetTime);
+  });
+
+  volumeSlider.addEventListener("input", () => {
+    audio.volume = parseFloat(volumeSlider.value);
+    audio.muted = audio.volume === 0;
+    updateVolumeIcon();
+  });
+
+  muteBtn.addEventListener("click", () => {
+    audio.muted = !audio.muted;
+    updateVolumeIcon();
+  });
+
+  function updateVolumeIcon() {
+    if (audio.muted || audio.volume === 0) {
+      volumeIcon.className = "fa-solid fa-volume-xmark";
+    } else if (audio.volume < 0.5) {
+      volumeIcon.className = "fa-solid fa-volume-low";
+    } else {
+      volumeIcon.className = "fa-solid fa-volume-high";
+    }
   }
 
-  restoreSavedSongs().finally(() => {
-    const savedVolume = store.get('volume', 80);
-    volume.value = savedVolume;
-    audio.volume = savedVolume / 100;
-    updateVolumeUI();
-
-    // Load the first song (paused) so the player is never empty
-    state.baseQueue = SONGS.map(s => s.id);
-    buildQueue(SONGS[0].id);
-    load(SONGS[0].id, { autoplay: false });
-
-    setView('home');
+  mediaGrid.addEventListener("click", (e) => {
+    const card = e.target.closest(".track-card");
+    if (!card) return;
+    const idx = parseInt(card.dataset.index, 10);
+    if (idx === currentSongIndex) {
+      togglePlayPause();
+    } else {
+      loadSong(idx, true);
+    }
   });
-})();
+
+  document.getElementById("hero-play-btn").addEventListener("click", () => {
+    loadSong(0, true);
+  });
+
+  document.getElementById("hero-shuffle-btn").addEventListener("click", () => {
+    isShuffle = true;
+    shuffleBtn.classList.add("active");
+    playNext();
+  });
+
+  playerLikeBtn.addEventListener("click", toggleLikeCurrent);
+  panelLikeBtn.addEventListener("click", toggleLikeCurrent);
+
+  document.querySelectorAll(".era-filter-btn, .chip").forEach((btn) => {
+    btn.addEventListener("click", () => setEraFilter(btn.dataset.era));
+  });
+
+  searchInput.addEventListener("input", (e) => {
+    searchQuery = e.target.value;
+    clearSearchBtn.classList.toggle("hidden", !searchQuery);
+    renderCards();
+  });
+
+  clearSearchBtn.addEventListener("click", () => {
+    searchQuery = "";
+    searchInput.value = "";
+    clearSearchBtn.classList.add("hidden");
+    renderCards();
+  });
+
+  document.getElementById("btn-back").addEventListener("click", () => {
+    searchQuery = "";
+    searchInput.value = "";
+    clearSearchBtn.classList.add("hidden");
+    setEraFilter("all");
+  });
+
+  document.querySelectorAll(".nav-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".nav-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+
+      const view = btn.dataset.view;
+      if (view === "search") {
+        searchInput.focus();
+      } else if (view === "library") {
+        setEraFilter("Liked");
+      } else {
+        setEraFilter("all");
+      }
+    });
+  });
+
+  document.getElementById("create-playlist-btn").addEventListener("click", () => {
+    showToast("✨ 'My Eras Tour Setlist' pinned to your library!");
+  });
+
+  toggleLyricsBtn.addEventListener("click", () => {
+    lyricsPanel.classList.toggle("open");
+  });
+
+  closeLyricsMobile.addEventListener("click", () => {
+    lyricsPanel.classList.remove("open");
+  });
+}
+
+document.addEventListener("DOMContentLoaded", init);
